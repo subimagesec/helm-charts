@@ -49,6 +49,31 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
 {{/*
+Client ID of the workload identity, or empty when the outpost uses the
+registration key. A release upgraded with --reuse-values from a chart older
+than 1.9.0 has no outpost.workloadIdentity, which reads as empty.
+*/}}
+{{- define "subimage-outpost.workloadIdentityClientId" -}}
+{{- (.Values.outpost.workloadIdentity | default dict).clientId | default "" -}}
+{{- end }}
+
+{{/*
+Path the outpost reads its workload identity token from.
+*/}}
+{{- define "subimage-outpost.idTokenPath" -}}
+{{- (.Values.outpost.workloadIdentity | default dict).idTokenPath | default "/var/run/secrets/tailscale/token" -}}
+{{- end }}
+
+{{/*
+Whether the chart mounts a projected service account token for the outpost.
+*/}}
+{{- define "subimage-outpost.projectsToken" -}}
+{{- if and (include "subimage-outpost.workloadIdentityClientId" .) (not (.Values.outpost.workloadIdentity | default dict).idTokenPath) -}}
+true
+{{- end -}}
+{{- end }}
+
+{{/*
 Return the secret name for the auth key.
 If authKey.secret.create is true, use the chart-generated name.
 If false, use the user-provided authKey.secret.name.

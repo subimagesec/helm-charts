@@ -53,7 +53,28 @@ outpost:
   # Leave empty to use the original Host header from the request
   proxyHost: ""
 
-  # REQUIRED: Tailscale OAuth client secret
+  # Workload identity: the outpost joins the tailnet with a short-lived
+  # service account token that Kubernetes signs, so no secret is stored in the
+  # cluster. Create the identity in SubImage under Settings > Outposts, trusting
+  # this cluster's OIDC issuer and the subject
+  # system:serviceaccount:<namespace.name>:<service account name>, then set its
+  # client ID here. With clientId set, authKey is ignored and the chart creates
+  # no Secret. Needs image 1.2.8 or later.
+  workloadIdentity:
+    # Client ID of the workload identity (Settings > Outposts > Set up).
+    clientId: ""
+    # Audience of the identity. Leave empty for api.tailscale.com/<clientId>.
+    audience: ""
+    # Lifetime of the projected service account token, in seconds. The outpost
+    # reads the token when it starts, and Kubernetes refreshes the file.
+    tokenExpirationSeconds: 3600
+    # Path of an ID token you provide yourself, for example through
+    # extraVolumes or extraInitContainers when the cluster's OIDC issuer is not
+    # public. When set, the chart mounts no service account token.
+    idTokenPath: ""
+
+  # Registration key: a long-lived Tailscale OAuth client secret, for clusters
+  # whose OIDC issuer is not public. Ignored when workloadIdentity.clientId is set.
   # Provided by SubImage - this is NOT an ephemeral auth key
   # The OAuth client is created via Terraform and scoped to your tenant
   # NOTE: The chart automatically appends "?ephemeral=true" to ensure
@@ -75,7 +96,7 @@ outpost:
 # Image configuration
 image:
   repository: ghcr.io/subimagesec/subimage-outpost
-  tag: "1.2.7"
+  tag: "1.2.8"
   pullPolicy: IfNotPresent
 
 # Image pull secrets (not required - image is public)
@@ -206,6 +227,11 @@ proxy:
 extraEnv: []
 # - name: BEARER_TOKEN_PATH
 #   value: /etc/outpost/token/token
+
+# Extra init containers for the outpost pod, in Kubernetes Container format.
+# For example, one that writes an ID token to a shared emptyDir for
+# outpost.workloadIdentity.idTokenPath.
+extraInitContainers: []
 
 # Extra pod volumes, in Kubernetes Volume format.
 extraVolumes: []
