@@ -55,7 +55,7 @@ outpost:
 
   # Workload identity: the outpost joins the tailnet with a short-lived
   # service account token that Kubernetes signs, so no secret is stored in the
-  # cluster. Create the identity in SubImage under Settings > Outposts, trusting
+  # cluster. Create the identity in Subimage under Settings > Outposts, trusting
   # this cluster's OIDC issuer and the subject
   # system:serviceaccount:<namespace.name>:<service account name>, then set its
   # client ID here. With clientId set, authKey is ignored and the chart creates
