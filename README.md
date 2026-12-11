@@ -21,9 +21,11 @@ helm repo update
 
 ```bash
 helm install my-outpost subimage/subimage-outpost \
-  --set outpost.tenantId="your-tenant-id" \
-  --set outpost.authKey.value="tskey-client-xxxxx-xxxxxxxxxxxxxx"
+  --set outpost.tenantId="TENANT_ID" \
+  --set outpost.workloadIdentity.clientId="CLIENT_ID"
 ```
+
+Replace `TENANT_ID` with your Subimage tenant ID, and `CLIENT_ID` with the client ID of a workload identity from **Settings** > **Outposts** in Subimage. To join with a registration key instead, put `outpost.authKey.value` in a values file and pass it with `-f`, so the key stays out of your shell history.
 
 See the [subimage-outpost README](./charts/subimage-outpost/README.md) for detailed configuration options.
 

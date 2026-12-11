@@ -9,6 +9,7 @@ Deploy SubImage Outpost with Tailscale in restrictive Kubernetes environments. T
 - [Installation](#installation)
   - [Before You Begin](#before-you-begin)
   - [Quick Start](#quick-start)
+  - [Join with a workload identity](#join-with-a-workload-identity)
 - [Configuration](#configuration)
   - [Required Values](#required-values)
   - [Common Configurations](#common-configurations)
@@ -37,18 +38,16 @@ SubImage Outpost creates a secure proxy using Tailscale to access private Kubern
 
 - Kubernetes 1.21+
 - Helm 3.0+
-- Tailscale OAuth client secret (provided by SubImage)
+- A workload identity client ID or a Tailscale OAuth client secret from Subimage. See [Before You Begin](#before-you-begin).
 
 ## Installation
 
 ### Before You Begin
 
 **You will need:**
-1. **Tailscale OAuth Client Secret** - Provided by SubImage
-   - Format: `tskey-client-xxxxx-xxxxxxxxxxxxxx`
-   - This is created by SubImage and scoped to your tenant
-   - Contact SubImage support if you don't have this secret
-   - **Note**: The chart automatically appends `?ephemeral=true` to ensure the Tailscale node is removed when the pod is deleted
+1. **A tailnet credential**, which is one of the following:
+   - **Workload identity (recommended)**: a client ID that you create in Subimage under **Settings** > **Outposts**. The outpost joins with a short-lived service account token that your cluster signs, so the cluster stores no secret. Your cluster's OIDC issuer must be publicly reachable, as it is on EKS and GKE. See [Join with a workload identity](#join-with-a-workload-identity).
+   - **Registration key**: a Tailscale OAuth client secret (`tskey-client-xxxxx-xxxxxxxxxxxxxx`) from **Settings** > **Outposts**, scoped to your tenant. The chart appends `?ephemeral=true`, so Tailscale removes the node when the pod is deleted.
 2. **Tenant ID** - Your tenant identifier (provided by SubImage)
    - Example: `veriff`, `acme`, `customer-name`
    - Used for Tailscale hostname and ACL tags
@@ -61,7 +60,8 @@ Create a values file with your configuration:
 cat > my-values.yaml <<EOF
 outpost:
   tenantId: "customer-name"
-  authKey: "tskey-client-xxxxx-xxxxxxxxxxxxxx"
+  authKey:
+    value: "tskey-client-xxxxx-xxxxxxxxxxxxxx"
   proxyTarget: "https://kubernetes.default.svc"
   verifyTls: false
   # name: "subimage"  # Optional - only needed for multiple outposts
@@ -76,6 +76,45 @@ helm install my-outpost ./subimage-outpost -f my-values.yaml
 - The Tailscale hostname will be: `{tenantId}-{name}-outpost` (e.g., `veriff-subimage-outpost`)
 - The default `name` is `subimage` - only override if deploying multiple outposts for the same tenant
 
+### Join with a workload identity
+
+With a workload identity, the outpost presents a service account token instead of the registration key. The chart mounts a projected token for the identity's audience, and Kubernetes signs and refreshes it, so you have no secret to store or rotate.
+
+To join with a workload identity, follow these steps:
+
+1. Get your cluster's OIDC issuer:
+
+   ```bash
+   kubectl get --raw /.well-known/openid-configuration | jq -r .issuer
+   ```
+
+2. In Subimage, go to **Settings** > **Outposts** and click **Add workload identity**.
+3. Select **Kubernetes**, and enter the issuer, the namespace, and the service account that the outpost runs as. The values in step 5 set both to `subimage-outpost`. If you enter other names, change `namespace.name` and `serviceAccount.name` to match.
+4. Click **Create**, and copy the client ID from the **Set up** dialog that opens.
+5. Install the chart with the client ID in your values file:
+
+   ```yaml
+   outpost:
+     tenantId: "TENANT_ID"
+     workloadIdentity:
+       clientId: "CLIENT_ID"
+     proxyTarget: "https://kubernetes.default.svc"
+   namespace:
+     name: "subimage-outpost"
+   serviceAccount:
+     name: "subimage-outpost"
+   ```
+
+   ```bash
+   helm install subimage-outpost subimage/subimage-outpost -f my-values.yaml
+   ```
+
+   Replace `TENANT_ID` with your tenant ID, and `CLIENT_ID` with the identity's client ID.
+
+When `workloadIdentity.clientId` is set, the chart creates no Secret and ignores `authKey`. The token's audience defaults to `api.tailscale.com/CLIENT_ID`, which matches the identity. Set `workloadIdentity.audience` only if Subimage shows a different audience. Workload identity needs outpost image 1.2.8 or later, which is the default image in chart 1.9.0 and later.
+
+If your cluster's issuer isn't public, provide an ID token from another issuer as a file, and set `workloadIdentity.idTokenPath` to its path. For example, an init container in `extraInitContainers` can write the token to an `emptyDir` volume in `extraVolumes`. When `idTokenPath` is set, the chart doesn't mount the projected workload identity token.
+
 ## Configuration
 
 ### Required Values
@@ -86,7 +125,10 @@ These values must be provided:
 outpost:
   # REQUIRED
   tenantId: "customer-name"          # Your tenant ID (provided by SubImage)
-  authKey: "tskey-client-xxxxx"      # Tailscale OAuth client secret (provided by SubImage)
+  workloadIdentity:
+    clientId: "CLIENT_ID"            # Workload identity (recommended)
+  # authKey:                         # Or, instead of workloadIdentity:
+  #   value: "tskey-client-xxxxx"    # Tailscale OAuth client secret (provided by SubImage)
   proxyTarget: "https://kubernetes.default.svc"  # Target URL to proxy
   verifyTls: false                    # Set to false for self-signed certificates
   
@@ -405,7 +447,7 @@ extraEnv:
 
 #### 8. Extra Environment Variables and Volumes
 
-`extraEnv`, `extraVolumes`, and `extraVolumeMounts` pass through to the outpost pod unchanged. For example, to verify a private target against your own CA:
+`extraEnv`, `extraInitContainers`, `extraVolumes`, and `extraVolumeMounts` pass through to the outpost pod unchanged. For example, to verify a private target against your own CA:
 
 ```yaml
 outpost:
@@ -541,7 +583,12 @@ kubectl describe pod -n subimage-outpost -l app.kubernetes.io/name=subimage-outp
 ### Tailscale Connection Failed
 
 **Symptom**: Logs show "ERROR: Tailscaled socket not found" or authentication errors
-**Possible causes**:
+
+With a workload identity, the outpost log shows one of these errors:
+- `token exchange failed`: Tailscale refused the token. Check that the identity in Subimage trusts this cluster's issuer and exactly the subject `system:serviceaccount:NAMESPACE:SERVICE_ACCOUNT`, where `NAMESPACE` and `SERVICE_ACCOUNT` are the pod's. Also check that `workloadIdentity.audience` is empty or matches the identity's audience.
+- `TAILSCALE_ID_TOKEN_PATH ... is not a readable file`: the token file is missing. Check that `workloadIdentity.idTokenPath` is empty or points to a file that one of your volumes provides.
+
+**Possible causes** (registration key):
 1. Invalid OAuth client secret (check that it starts with `tskey-client-`)
 2. OAuth client not enabled in Tailscale (requires Terraform apply)
 3. Network policy blocking egress
@@ -649,6 +696,8 @@ outpost:
 ```bash
 helm upgrade my-outpost ./subimage-outpost -f my-values.yaml
 ```
+
+To move an existing release from the registration key to a workload identity, add `outpost.workloadIdentity.clientId` to your values and upgrade. The chart removes its Secret, and the pod restarts and joins with the identity. The hostname stays `{tenantId}-{name}-outpost`, so Subimage modules that use the outpost keep working.
 
 ### Upgrading to 1.8.0
 

@@ -49,9 +49,27 @@ spec:
       tolerations:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.extraVolumes }}
-      volumes:
+      {{- with .Values.extraInitContainers }}
+      initContainers:
         {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if or (include "subimage-outpost.projectsToken" .) .Values.extraVolumes }}
+      volumes:
+        {{- if include "subimage-outpost.projectsToken" . }}
+        {{- if lt (int (.Values.outpost.workloadIdentity.tokenExpirationSeconds | default 3600)) 600 }}
+        {{- fail "outpost.workloadIdentity.tokenExpirationSeconds must be at least 600: Kubernetes rejects shorter projected tokens" }}
+        {{- end }}
+        - name: tailscale-token
+          projected:
+            sources:
+              - serviceAccountToken:
+                  audience: {{ .Values.outpost.workloadIdentity.audience | default (printf "api.tailscale.com/%s" .Values.outpost.workloadIdentity.clientId) | quote }}
+                  expirationSeconds: {{ .Values.outpost.workloadIdentity.tokenExpirationSeconds | default 3600 }}
+                  path: token
+        {{- end }}
+        {{- with .Values.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
       {{- end }}
       containers:
       - name: outpost
@@ -99,11 +117,18 @@ spec:
         - name: BEARER_TOKEN_PATH
           value: "/var/run/secrets/kubernetes.io/serviceaccount/token"
         {{- end }}
+        {{- if include "subimage-outpost.workloadIdentityClientId" . }}
+        - name: TAILSCALE_CLIENT_ID
+          value: {{ include "subimage-outpost.workloadIdentityClientId" . | quote }}
+        - name: TAILSCALE_ID_TOKEN_PATH
+          value: {{ include "subimage-outpost.idTokenPath" . | quote }}
+        {{- else }}
         - name: TAILSCALE_AUTHKEY
           valueFrom:
             secretKeyRef:
               name: {{ include "subimage-outpost.authKeySecretName" . }}
               key: {{ if .Values.outpost.authKey.secret.create }}TAILSCALE_AUTHKEY{{ else }}{{ .Values.outpost.authKey.secret.key | default "TAILSCALE_AUTHKEY" }}{{ end }}
+        {{- end }}
         {{- if .Values.proxy.enabled }}
         - name: HTTP_PROXY
           value: {{ .Values.proxy.httpProxy | quote }}
@@ -117,9 +142,16 @@ spec:
         {{- with .Values.extraEnv }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
-        {{- with .Values.extraVolumeMounts }}
+        {{- if or (include "subimage-outpost.projectsToken" .) .Values.extraVolumeMounts }}
         volumeMounts:
+          {{- if include "subimage-outpost.projectsToken" . }}
+          - name: tailscale-token
+            mountPath: /var/run/secrets/tailscale
+            readOnly: true
+          {{- end }}
+          {{- with .Values.extraVolumeMounts }}
           {{- toYaml . | nindent 10 }}
+          {{- end }}
         {{- end }}
         {{- if .Values.livenessProbe.enabled }}
         livenessProbe:

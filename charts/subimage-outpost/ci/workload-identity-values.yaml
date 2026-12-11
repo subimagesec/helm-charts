@@ -1,0 +1,21 @@
+# CI values: the outpost joins with a workload identity instead of the
+# registration key, alongside a user volume and an init container.
+outpost:
+  tenantId: "acme"
+  workloadIdentity:
+    clientId: "TexampleCNTRL-kExample11CNTRL"
+
+extraInitContainers:
+  - name: wait
+    image: busybox:1.37
+    command: ["true"]
+
+extraVolumes:
+  - name: target-ca
+    configMap:
+      name: target-ca
+
+extraVolumeMounts:
+  - name: target-ca
+    mountPath: /etc/outpost/ca
+    readOnly: true
