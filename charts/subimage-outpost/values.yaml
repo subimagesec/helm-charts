@@ -65,12 +65,12 @@ outpost:
     clientId: ""
     # Audience of the identity. Leave empty for api.tailscale.com/<clientId>.
     audience: ""
-    # Lifetime of the projected service account token, in seconds. The outpost
-    # reads the token when it starts, and Kubernetes refreshes the file.
+    # Lifetime of the projected service account token, in seconds, at least 600.
+    # The outpost reads the token when it starts, and Kubernetes refreshes the file.
     tokenExpirationSeconds: 3600
     # Path of an ID token you provide yourself, for example through
     # extraVolumes or extraInitContainers when the cluster's OIDC issuer is not
-    # public. When set, the chart mounts no service account token.
+    # public. When set, the chart doesn't mount the projected workload identity token.
     idTokenPath: ""
 
   # Registration key: a long-lived Tailscale OAuth client secret, for clusters

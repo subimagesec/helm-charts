@@ -89,7 +89,7 @@ To join with a workload identity, follow these steps:
    ```
 
 2. In Subimage, go to **Settings** > **Outposts** and click **Add workload identity**.
-3. Select **Kubernetes**, and enter the issuer, the namespace, and the service account that the outpost runs as. The namespace is `namespace.name`, which defaults to `subimage-outpost`. The service account is `serviceAccount.name` if you set it, and otherwise the release name.
+3. Select **Kubernetes**, and enter the issuer, the namespace, and the service account that the outpost runs as. The values in step 5 set both to `subimage-outpost`. If you enter other names, change `namespace.name` and `serviceAccount.name` to match.
 4. Click **Create**, and copy the client ID from the **Set up** dialog that opens.
 5. Install the chart with the client ID in your values file:
 
@@ -99,6 +99,10 @@ To join with a workload identity, follow these steps:
      workloadIdentity:
        clientId: "CLIENT_ID"
      proxyTarget: "https://kubernetes.default.svc"
+   namespace:
+     name: "subimage-outpost"
+   serviceAccount:
+     name: "subimage-outpost"
    ```
 
    ```bash
@@ -109,7 +113,7 @@ To join with a workload identity, follow these steps:
 
 When `workloadIdentity.clientId` is set, the chart creates no Secret and ignores `authKey`. The token's audience defaults to `api.tailscale.com/CLIENT_ID`, which matches the identity. Set `workloadIdentity.audience` only if Subimage shows a different audience. Workload identity needs outpost image 1.2.8 or later, which is the default image in chart 1.9.0 and later.
 
-If your cluster's issuer isn't public, provide an ID token from another issuer as a file, and set `workloadIdentity.idTokenPath` to its path. For example, an init container in `extraInitContainers` can write the token to an `emptyDir` volume in `extraVolumes`. When `idTokenPath` is set, the chart mounts no service account token.
+If your cluster's issuer isn't public, provide an ID token from another issuer as a file, and set `workloadIdentity.idTokenPath` to its path. For example, an init container in `extraInitContainers` can write the token to an `emptyDir` volume in `extraVolumes`. When `idTokenPath` is set, the chart doesn't mount the projected workload identity token.
 
 ## Configuration
 
@@ -122,9 +126,9 @@ outpost:
   # REQUIRED
   tenantId: "customer-name"          # Your tenant ID (provided by SubImage)
   workloadIdentity:
-    clientId: "CLIENT_ID"            # Workload identity (recommended), or instead:
-  authKey:
-    value: "tskey-client-xxxxx"      # Tailscale OAuth client secret (provided by SubImage)
+    clientId: "CLIENT_ID"            # Workload identity (recommended)
+  # authKey:                         # Or, instead of workloadIdentity:
+  #   value: "tskey-client-xxxxx"    # Tailscale OAuth client secret (provided by SubImage)
   proxyTarget: "https://kubernetes.default.svc"  # Target URL to proxy
   verifyTls: false                    # Set to false for self-signed certificates
   

@@ -56,6 +56,9 @@ spec:
       {{- if or (include "subimage-outpost.projectsToken" .) .Values.extraVolumes }}
       volumes:
         {{- if include "subimage-outpost.projectsToken" . }}
+        {{- if lt (int (.Values.outpost.workloadIdentity.tokenExpirationSeconds | default 3600)) 600 }}
+        {{- fail "outpost.workloadIdentity.tokenExpirationSeconds must be at least 600: Kubernetes rejects shorter projected tokens" }}
+        {{- end }}
         - name: tailscale-token
           projected:
             sources:
