@@ -49,7 +49,7 @@ SubImage Outpost creates a secure proxy using Tailscale to access private Kubern
    - **Workload identity (recommended)**: a client ID that you create in Subimage under **Settings** > **Outposts**. The outpost joins with a short-lived service account token that your cluster signs, so the cluster stores no secret. Your cluster's OIDC issuer must be publicly reachable, as it is on EKS and GKE. See [Join with a workload identity](#join-with-a-workload-identity).
    - **Registration key**: a Tailscale OAuth client secret (`tskey-client-xxxxx-xxxxxxxxxxxxxx`) from **Settings** > **Outposts**, scoped to your tenant. The chart appends `?ephemeral=true`, so Tailscale removes the node when the pod is deleted.
 2. **Tenant ID** - Your tenant identifier (provided by SubImage)
-   - Example: `veriff`, `acme`, `customer-name`
+   - Example: `acme`, `example-co`
    - Used for Tailscale hostname and ACL tags
 
 ### Quick Start
@@ -73,7 +73,7 @@ helm install my-outpost ./subimage-outpost -f my-values.yaml
 > **Security Note**: Always use a values file (`-f`) for sensitive data like `authKey`. Avoid passing secrets via `--set` on the command line, as they are exposed in shell history and process listings.
 
 **Important Notes:**
-- The Tailscale hostname will be: `{tenantId}-{name}-outpost` (e.g., `veriff-subimage-outpost`)
+- The Tailscale hostname will be: `{tenantId}-{name}-outpost` (e.g., `acme-subimage-outpost`)
 - The default `name` is `subimage` - only override if deploying multiple outposts for the same tenant
 
 ### Join with a workload identity
@@ -141,13 +141,13 @@ outpost:
 
 **How the hostname is constructed:**
 - Tailscale hostname: `{tenantId}-{name}-outpost`
-- Example: `tenantId: "veriff"`, `name: "subimage"` → hostname `veriff-subimage-outpost`
+- Example: `tenantId: "acme"`, `name: "subimage"` → hostname `acme-subimage-outpost`
 
 **Multiple outposts for the same tenant:**
 If you need to deploy multiple outposts (e.g., for different Kubernetes clusters), use different `name` values:
-- `name: "eks"` → `veriff-eks-outpost`
-- `name: "gke"` → `veriff-gke-outpost`
-- `name: "rancher"` → `veriff-rancher-outpost`
+- `name: "eks"` → `acme-eks-outpost`
+- `name: "gke"` → `acme-gke-outpost`
+- `name: "rancher"` → `acme-rancher-outpost`
 
 ### Common Configurations
 
