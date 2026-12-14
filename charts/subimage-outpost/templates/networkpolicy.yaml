@@ -1,4 +1,17 @@
 {{- if .Values.networkPolicy.enabled }}
+{{- $rules := concat (.Values.networkPolicy.egressRules | default list) (.Values.networkPolicy.extraEgressRules | default list) }}
+{{- if .Values.proxy.enabled }}
+{{- $ports := list }}
+{{- range (list .Values.proxy.httpProxy .Values.proxy.httpsProxy .Values.proxy.allProxy) }}
+{{- if . }}
+{{- $ports = append $ports (dict "protocol" "TCP" "port" (include "subimage-outpost.proxyPort" . | atoi)) }}
+{{- end }}
+{{- end }}
+{{- if $ports }}
+{{- $anywhere := list (dict "ipBlock" (dict "cidr" "0.0.0.0/0")) (dict "ipBlock" (dict "cidr" "::/0")) }}
+{{- $rules = append $rules (dict "to" $anywhere "ports" ($ports | uniq)) }}
+{{- end }}
+{{- end }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -13,5 +26,5 @@ spec:
   policyTypes:
     - Egress
   egress:
-    {{- concat (.Values.networkPolicy.egressRules | default list) (.Values.networkPolicy.extraEgressRules | default list) | toYaml | nindent 4 }}
+    {{- $rules | toYaml | nindent 4 }}
 {{- end }}

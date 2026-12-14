@@ -49,7 +49,7 @@ networkPolicy:
         port: 80
       - protocol: UDP
         port: 3478
-    # Direct WireGuard to SubImage's tailnet peers
+    # Direct WireGuard to SubImage's tailnet peers, on the ports their NAT maps
     - to:
       - ipBlock:
           cidr: 0.0.0.0/0
@@ -57,4 +57,5 @@ networkPolicy:
           cidr: ::/0
       ports:
       - protocol: UDP
-        port: 41641
+        port: 1024
+        endPort: 65535
