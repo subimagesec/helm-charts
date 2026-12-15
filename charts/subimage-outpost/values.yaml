@@ -214,13 +214,22 @@ networkPolicy:
   #     port: 8443
   extraEgressRules: []
 
-# Proxy configuration for corporate environments
+# Proxy configuration for corporate environments. When proxy.enabled is
+# true and networkPolicy.enabled is true, the NetworkPolicy also allows TCP
+# egress to the port of each proxy URL (the scheme's default port when the
+# URL has none).
 proxy:
   enabled: false
   httpProxy: ""
   httpsProxy: ""
   allProxy: ""
   noProxy: "localhost,127.0.0.1,.svc,.cluster.local"
+  # proxy.cidrs: the addresses the proxy port rule allows. NetworkPolicy
+  # cannot match a hostname, so the rule allows any address by default. Set
+  # the proxy's CIDRs to allow its port to the proxy only. This scopes only
+  # the proxy rule: egressRules still allow TCP 443 and 6443 to any address.
+  # - 10.20.0.15/32
+  cidrs: []
 
 # Extra environment variables for the outpost container, in Kubernetes
 # EnvVar format. They render after the chart's own variables.

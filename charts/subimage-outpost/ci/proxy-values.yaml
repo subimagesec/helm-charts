@@ -1,0 +1,12 @@
+# CI values: a corporate proxy on a non-default port, one URL without a port,
+# and one without a scheme. The NetworkPolicy allows TCP 3128, 443, and 80.
+outpost:
+  tenantId: "acme"
+  authKey:
+    value: "tskey-client-xxxxx-xxxxxxxxxxxxxx"
+
+proxy:
+  enabled: true
+  httpProxy: "http://proxy.example.com:3128"
+  httpsProxy: "https://proxy.example.com"
+  allProxy: "proxy.example.com"

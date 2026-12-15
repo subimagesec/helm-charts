@@ -117,3 +117,21 @@ immutable on a Deployment, so overriding one would orphan the running pod.
 {{ $key }}: {{ $value | toString | quote }}
 {{- end }}
 {{- end }}
+
+{{/*
+The TCP port a proxy URL connects to: its own port, else its scheme's default.
+A URL without a scheme is read as http://, as Go's proxy handling reads it.
+*/}}
+{{- define "subimage-outpost.proxyPort" -}}
+{{- $url := urlParse (ternary . (printf "http://%s" .) (contains "://" .)) -}}
+{{- $port := trimPrefix ":" (regexFind ":[0-9]+$" $url.host) -}}
+{{- if $port -}}
+{{- $port -}}
+{{- else if eq $url.scheme "https" -}}
+443
+{{- else if hasPrefix "socks" $url.scheme -}}
+1080
+{{- else -}}
+80
+{{- end -}}
+{{- end }}

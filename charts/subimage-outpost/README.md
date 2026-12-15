@@ -49,7 +49,7 @@ SubImage Outpost creates a secure proxy using Tailscale to access private Kubern
    - **Workload identity (recommended)**: a client ID that you create in Subimage under **Settings** > **Outposts**. The outpost joins with a short-lived service account token that your cluster signs, so the cluster stores no secret. Your cluster's OIDC issuer must be publicly reachable, as it is on EKS and GKE. See [Join with a workload identity](#join-with-a-workload-identity).
    - **Registration key**: a Tailscale OAuth client secret (`tskey-client-xxxxx-xxxxxxxxxxxxxx`) from **Settings** > **Outposts**, scoped to your tenant. The chart appends `?ephemeral=true`, so Tailscale removes the node when the pod is deleted.
 2. **Tenant ID** - Your tenant identifier (provided by SubImage)
-   - Example: `veriff`, `acme`, `customer-name`
+   - Example: `acme`, `example-co`
    - Used for Tailscale hostname and ACL tags
 
 ### Quick Start
@@ -73,7 +73,7 @@ helm install my-outpost ./subimage-outpost -f my-values.yaml
 > **Security Note**: Always use a values file (`-f`) for sensitive data like `authKey`. Avoid passing secrets via `--set` on the command line, as they are exposed in shell history and process listings.
 
 **Important Notes:**
-- The Tailscale hostname will be: `{tenantId}-{name}-outpost` (e.g., `veriff-subimage-outpost`)
+- The Tailscale hostname will be: `{tenantId}-{name}-outpost` (e.g., `acme-subimage-outpost`)
 - The default `name` is `subimage` - only override if deploying multiple outposts for the same tenant
 
 ### Join with a workload identity
@@ -141,13 +141,13 @@ outpost:
 
 **How the hostname is constructed:**
 - Tailscale hostname: `{tenantId}-{name}-outpost`
-- Example: `tenantId: "veriff"`, `name: "subimage"` → hostname `veriff-subimage-outpost`
+- Example: `tenantId: "acme"`, `name: "subimage"` → hostname `acme-subimage-outpost`
 
 **Multiple outposts for the same tenant:**
 If you need to deploy multiple outposts (e.g., for different Kubernetes clusters), use different `name` values:
-- `name: "eks"` → `veriff-eks-outpost`
-- `name: "gke"` → `veriff-gke-outpost`
-- `name: "rancher"` → `veriff-rancher-outpost`
+- `name: "eks"` → `acme-eks-outpost`
+- `name: "gke"` → `acme-gke-outpost`
+- `name: "rancher"` → `acme-rancher-outpost`
 
 ### Common Configurations
 
@@ -163,6 +163,18 @@ proxy:
   allProxy: "http://proxy.company.com:8080"
   noProxy: "localhost,127.0.0.1,.svc,.cluster.local"
 ```
+
+The chart's NetworkPolicy allows TCP egress to the port of each proxy URL, here 8080. A URL without a port uses its scheme's default: 80 for `http://`, 443 for `https://`, and 1080 for `socks5://`. NetworkPolicy cannot match a hostname, so this rule allows the port to any address. To allow it to the proxy only, set `proxy.cidrs`:
+
+```yaml
+proxy:
+  cidrs:
+    - 10.20.0.15/32
+```
+
+`proxy.cidrs` scopes only the rule the chart adds for the proxy. The default rules still allow TCP 443 and 6443 to any address, so a proxy on either port stays reachable everywhere until you replace `networkPolicy.egressRules` with a stricter list. See [Network-Restricted Clusters](#5-network-restricted-clusters).
+
+If the proxy runs as a pod in the cluster, also allow it with `networkPolicy.extraEgressRules`, because some network plugins do not match pod addresses against `ipBlock` rules.
 
 #### 2. Pod Security Standards
 
@@ -244,6 +256,7 @@ The chart creates an egress NetworkPolicy for the outpost pod. The default rules
 | Any address | TCP 443 | Tailscale control plane, logging, and DERP relays; the Kubernetes API on managed clusters; `outpost.proxyTarget` |
 | Any address | TCP 6443 | The Kubernetes API on self-managed clusters, where the `kubernetes` Service endpoints are node IPs |
 | Any address | UDP 3478, UDP 41641 | STUN and direct WireGuard connections. Without them, Tailscale relays all traffic through DERP over TCP 443 |
+| `proxy.cidrs`, or any address | TCP, each proxy URL's port | Only when `proxy.enabled` is `true`. See [Corporate Proxy Environment](#1-corporate-proxy-environment) |
 | `kube-system` namespace | UDP 53, TCP 53 | Cluster DNS |
 
 TCP 443 stays open to any address by default because Tailscale serves its control plane and DERP relays from addresses that change over time, and the chart cannot know where `outpost.proxyTarget` lives.
@@ -608,6 +621,7 @@ kubectl get networkpolicy -n subimage-outpost
 # - TCP 6443 (Kubernetes API on self-managed clusters: kubeadm, RKE, most on-prem)
 # - UDP 3478 (STUN)
 # - UDP 41641 (direct WireGuard)
+# - TCP to your proxy's port, when proxy.enabled is true
 # - UDP 53 and TCP 53 (cluster DNS; TCP is the glibc fallback for truncated replies)
 # With a strict networkPolicy.egressRules, also check that Tailscale has not
 # changed the addresses it serves from.
@@ -698,6 +712,10 @@ helm upgrade my-outpost ./subimage-outpost -f my-values.yaml
 ```
 
 To move an existing release from the registration key to a workload identity, add `outpost.workloadIdentity.clientId` to your values and upgrade. The chart removes its Secret, and the pod restarts and joins with the identity. The hostname stays `{tenantId}-{name}-outpost`, so Subimage modules that use the outpost keep working.
+
+### Upgrading to 1.10.0
+
+- When `proxy.enabled` is `true`, the NetworkPolicy allows TCP egress to each proxy URL's port. Before, a proxy on a port other than 443 or 6443 was blocked, and the outpost could not connect. Set `proxy.cidrs` to allow the port to the proxy only.
 
 ### Upgrading to 1.8.0
 
