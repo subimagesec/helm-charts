@@ -4,7 +4,11 @@
 {{- $ports := list }}
 {{- range (list .Values.proxy.httpProxy .Values.proxy.httpsProxy .Values.proxy.allProxy) }}
 {{- if . }}
-{{- $ports = append $ports (dict "protocol" "TCP" "port" (include "subimage-outpost.proxyPort" . | atoi)) }}
+{{- $port := include "subimage-outpost.proxyPort" . | atoi }}
+{{- if or (lt $port 1) (gt $port 65535) }}
+{{- fail (printf "proxy URL %q has port %d, outside 1-65535" . $port) }}
+{{- end }}
+{{- $ports = append $ports (dict "protocol" "TCP" "port" $port) }}
 {{- end }}
 {{- end }}
 {{- if $ports }}
