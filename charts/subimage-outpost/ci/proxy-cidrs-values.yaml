@@ -1,0 +1,12 @@
+# CI values: a corporate proxy scoped to its own addresses with proxy.cidrs.
+outpost:
+  tenantId: "acme"
+  authKey:
+    value: "tskey-client-xxxxx-xxxxxxxxxxxxxx"
+
+proxy:
+  enabled: true
+  httpProxy: "http://proxy.example.com:8080"
+  cidrs:
+    - 10.20.0.15/32
+    - fd00::15/128

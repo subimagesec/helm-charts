@@ -8,8 +8,11 @@
 {{- end }}
 {{- end }}
 {{- if $ports }}
-{{- $anywhere := list (dict "ipBlock" (dict "cidr" "0.0.0.0/0")) (dict "ipBlock" (dict "cidr" "::/0")) }}
-{{- $rules = append $rules (dict "to" $anywhere "ports" ($ports | uniq)) }}
+{{- $to := list }}
+{{- range (.Values.proxy.cidrs | default (list "0.0.0.0/0" "::/0")) }}
+{{- $to = append $to (dict "ipBlock" (dict "cidr" .)) }}
+{{- end }}
+{{- $rules = append $rules (dict "to" $to "ports" ($ports | uniq)) }}
 {{- end }}
 {{- end }}
 apiVersion: networking.k8s.io/v1

@@ -164,7 +164,15 @@ proxy:
   noProxy: "localhost,127.0.0.1,.svc,.cluster.local"
 ```
 
-The chart's NetworkPolicy allows TCP egress to the port of each proxy URL, here 8080. A URL without a port uses its scheme's default: 80 for `http://`, 443 for `https://`, and 1080 for `socks5://`. If the proxy runs as a pod in the cluster, also allow it with `networkPolicy.extraEgressRules`, because some network plugins do not match pod addresses against `ipBlock` rules.
+The chart's NetworkPolicy allows TCP egress to the port of each proxy URL, here 8080. A URL without a port uses its scheme's default: 80 for `http://`, 443 for `https://`, and 1080 for `socks5://`. NetworkPolicy cannot match a hostname, so this rule allows the port to any address. To allow it to the proxy only, set `proxy.cidrs`:
+
+```yaml
+proxy:
+  cidrs:
+    - 10.20.0.15/32
+```
+
+If the proxy runs as a pod in the cluster, also allow it with `networkPolicy.extraEgressRules`, because some network plugins do not match pod addresses against `ipBlock` rules.
 
 #### 2. Pod Security Standards
 
@@ -245,8 +253,8 @@ The chart creates an egress NetworkPolicy for the outpost pod. The default rules
 |-------------|-------|-----|
 | Any address | TCP 443 | Tailscale control plane, logging, and DERP relays; the Kubernetes API on managed clusters; `outpost.proxyTarget` |
 | Any address | TCP 6443 | The Kubernetes API on self-managed clusters, where the `kubernetes` Service endpoints are node IPs |
-| Any address | UDP 1024-65535 | STUN (3478) and direct WireGuard connections. A peer behind NAT receives on the port its NAT maps, not on 41641, so direct connections need every high UDP port. Without them, Tailscale relays all traffic through DERP over TCP 443 |
-| Any address | TCP, each proxy URL's port | Only when `proxy.enabled` is `true`. See [Corporate Proxy Environment](#1-corporate-proxy-environment) |
+| Any address | UDP 3478, UDP 41641 | STUN and direct WireGuard connections. Without them, Tailscale relays all traffic through DERP over TCP 443 |
+| `proxy.cidrs`, or any address | TCP, each proxy URL's port | Only when `proxy.enabled` is `true`. See [Corporate Proxy Environment](#1-corporate-proxy-environment) |
 | `kube-system` namespace | UDP 53, TCP 53 | Cluster DNS |
 
 TCP 443 stays open to any address by default because Tailscale serves its control plane and DERP relays from addresses that change over time, and the chart cannot know where `outpost.proxyTarget` lives.
@@ -294,7 +302,7 @@ spec:
 1. Cluster DNS: UDP and TCP 53 to `kube-system`.
 2. The Kubernetes API server endpoints. Find them with `kubectl get endpoints kubernetes -n default`.
 3. Tailscale's API, control plane, and logging ranges, and the DERP relays your tailnet uses. At startup the outpost calls `api.tailscale.com` on TCP 443 to exchange its OAuth client secret for an auth key. Tailscale lists them in [What firewall ports should I open to use Tailscale?](https://tailscale.com/kb/1082/firewall-ports) and publishes the DERP relay addresses in its [DERP map](https://login.tailscale.com/derpmap/default).
-4. UDP 3478 to the DERP relays and UDP 1024-65535 to any address, unless you accept relayed connections only.
+4. UDP 3478 to the DERP relays and UDP 41641 to any address, unless you accept relayed connections only.
 5. The address of `outpost.proxyTarget`, if it is not the Kubernetes API.
 
 [`ci/restricted-values.yaml`](ci/restricted-values.yaml) shows the shape of a strict policy with placeholder addresses. Tailscale changes these addresses over time. When a strict policy falls out of date, the outpost cannot reach Tailscale and goes offline, so review it whenever Tailscale updates its list.
@@ -610,7 +618,7 @@ kubectl get networkpolicy -n subimage-outpost
 # - TCP 443 (Tailscale control plane, DERP relays and Kubernetes API service addresses)
 # - TCP 6443 (Kubernetes API on self-managed clusters: kubeadm, RKE, most on-prem)
 # - UDP 3478 (STUN)
-# - UDP 1024-65535 (direct WireGuard to peers behind NAT)
+# - UDP 41641 (direct WireGuard)
 # - TCP to your proxy's port, when proxy.enabled is true
 # - UDP 53 and TCP 53 (cluster DNS; TCP is the glibc fallback for truncated replies)
 # With a strict networkPolicy.egressRules, also check that Tailscale has not
@@ -705,8 +713,7 @@ To move an existing release from the registration key to a workload identity, ad
 
 ### Upgrading to 1.10.0
 
-- The default egress rules allow UDP 1024-65535 to any address instead of UDP 41641 only, so the outpost connects directly to peers behind NAT instead of relaying through DERP. Releases that set `networkPolicy.egressRules` themselves are unaffected.
-- When `proxy.enabled` is `true`, the NetworkPolicy allows TCP egress to each proxy URL's port. Before, a proxy on a port other than 443 or 6443 was blocked.
+- When `proxy.enabled` is `true`, the NetworkPolicy allows TCP egress to each proxy URL's port. Before, a proxy on a port other than 443 or 6443 was blocked, and the outpost could not connect. Set `proxy.cidrs` to allow the port to the proxy only.
 
 ### Upgrading to 1.8.0
 

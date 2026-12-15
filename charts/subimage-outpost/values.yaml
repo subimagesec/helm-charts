@@ -177,11 +177,8 @@ networkPolicy:
         port: 443
       - protocol: TCP
         port: 6443
-    # STUN (3478) and direct WireGuard connections. A peer behind NAT
-    # receives on whatever UDP port its NAT maps, not on 41641, and
-    # NetworkPolicy matches destination ports only, so direct connections
-    # need every high UDP port. Without this rule Tailscale still connects,
-    # but relays every packet through DERP over TCP 443.
+    # STUN (3478) and direct WireGuard (41641). Without them Tailscale still
+    # connects, but relays every packet through DERP over TCP 443.
     - to:
       - ipBlock:
           cidr: 0.0.0.0/0
@@ -189,8 +186,9 @@ networkPolicy:
           cidr: ::/0
       ports:
       - protocol: UDP
-        port: 1024
-        endPort: 65535
+        port: 3478
+      - protocol: UDP
+        port: 41641
     # DNS. TCP 53 is required because glibc retries over TCP when a UDP
     # response comes back truncated; dropping it makes the resolver stall
     # instead of failing fast.
@@ -226,6 +224,11 @@ proxy:
   httpsProxy: ""
   allProxy: ""
   noProxy: "localhost,127.0.0.1,.svc,.cluster.local"
+  # proxy.cidrs: the addresses the proxy port rule allows. NetworkPolicy
+  # cannot match a hostname, so the rule allows any address by default. Set
+  # the proxy's CIDRs to allow its port to the proxy only.
+  # - 10.20.0.15/32
+  cidrs: []
 
 # Extra environment variables for the outpost container, in Kubernetes
 # EnvVar format. They render after the chart's own variables.
