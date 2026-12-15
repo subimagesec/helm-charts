@@ -226,7 +226,8 @@ proxy:
   noProxy: "localhost,127.0.0.1,.svc,.cluster.local"
   # proxy.cidrs: the addresses the proxy port rule allows. NetworkPolicy
   # cannot match a hostname, so the rule allows any address by default. Set
-  # the proxy's CIDRs to allow its port to the proxy only.
+  # the proxy's CIDRs to allow its port to the proxy only. This scopes only
+  # the proxy rule: egressRules still allow TCP 443 and 6443 to any address.
   # - 10.20.0.15/32
   cidrs: []
 

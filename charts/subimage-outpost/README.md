@@ -172,6 +172,8 @@ proxy:
     - 10.20.0.15/32
 ```
 
+`proxy.cidrs` scopes only the rule the chart adds for the proxy. The default rules still allow TCP 443 and 6443 to any address, so a proxy on either port stays reachable everywhere until you replace `networkPolicy.egressRules` with a stricter list. See [Network-Restricted Clusters](#5-network-restricted-clusters).
+
 If the proxy runs as a pod in the cluster, also allow it with `networkPolicy.extraEgressRules`, because some network plugins do not match pod addresses against `ipBlock` rules.
 
 #### 2. Pod Security Standards
