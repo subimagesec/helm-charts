@@ -462,7 +462,7 @@ extraEnv:
 
 `extraEnv`, `extraInitContainers`, `extraVolumes`, and `extraVolumeMounts` pass through to the outpost pod unchanged.
 
-The outpost verifies the TLS certificate of `proxyTarget`. It checks the certificate against `outpost.caBundle` when it's set, and otherwise against the Kubernetes service account CA, which verifies `https://kubernetes.default.svc`. If the target's certificate comes from a private CA or is self-signed, mount that CA and point `outpost.caBundle` at it. Set `verifyTls: false` only for a target you can't get a CA for, because the outpost then sends credentials to the target without checking who answers.
+The outpost verifies the TLS certificate of `proxyTarget`. It checks the certificate against `outpost.caBundle` alone when it's set, and otherwise against the public CAs plus the Kubernetes service account CA, which verifies `https://kubernetes.default.svc`. If the target's certificate comes from a private CA or is self-signed, mount that CA and point `outpost.caBundle` at it. Set `verifyTls: false` only for a target you can't get a CA for, because the outpost then sends credentials to the target without checking who answers.
 
 For example, to verify a private target against your own CA:
 
