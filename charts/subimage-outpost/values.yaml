@@ -26,7 +26,8 @@ outpost:
   # REQUIRED: Target URL to proxy (e.g., https://kubernetes.default.svc)
   proxyTarget: "https://kubernetes.default.svc"
 
-  # REQUIRED: Verify TLS certificates (set to false for self-signed certs)
+  # REQUIRED: Verify the TLS certificate of proxyTarget. For a private CA or a
+  # self-signed certificate, set caBundle instead of turning this off.
   verifyTls: true
 
   # OPTIONAL: Path inside the pod to a CA bundle file for TLS verification.

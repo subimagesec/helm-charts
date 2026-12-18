@@ -63,7 +63,7 @@ outpost:
   authKey:
     value: "tskey-client-xxxxx-xxxxxxxxxxxxxx"
   proxyTarget: "https://kubernetes.default.svc"
-  verifyTls: false
+  verifyTls: true
   # name: "subimage"  # Optional - only needed for multiple outposts
 EOF
 
@@ -130,7 +130,7 @@ outpost:
   # authKey:                         # Or, instead of workloadIdentity:
   #   value: "tskey-client-xxxxx"    # Tailscale OAuth client secret (provided by SubImage)
   proxyTarget: "https://kubernetes.default.svc"  # Target URL to proxy
-  verifyTls: false                    # Set to false for self-signed certificates
+  verifyTls: true                     # Verify the target's TLS certificate. For a private CA, set caBundle
   
   # OPTIONAL
   name: "subimage"                   # Outpost name - only needed for multiple outposts
@@ -460,7 +460,11 @@ extraEnv:
 
 #### 8. Extra Environment Variables and Volumes
 
-`extraEnv`, `extraInitContainers`, `extraVolumes`, and `extraVolumeMounts` pass through to the outpost pod unchanged. For example, to verify a private target against your own CA:
+`extraEnv`, `extraInitContainers`, `extraVolumes`, and `extraVolumeMounts` pass through to the outpost pod unchanged.
+
+The outpost verifies the TLS certificate of `proxyTarget`. It checks the certificate against `outpost.caBundle` when it's set, and otherwise against the Kubernetes service account CA, which verifies `https://kubernetes.default.svc`. If the target's certificate comes from a private CA or is self-signed, mount that CA and point `outpost.caBundle` at it. Set `verifyTls: false` only for a target you can't get a CA for, because the outpost then sends credentials to the target without checking who answers.
+
+For example, to verify a private target against your own CA:
 
 ```yaml
 outpost:
