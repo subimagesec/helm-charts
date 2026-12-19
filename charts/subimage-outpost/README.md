@@ -717,6 +717,12 @@ helm upgrade my-outpost ./subimage-outpost -f my-values.yaml
 
 To move an existing release from the registration key to a workload identity, add `outpost.workloadIdentity.clientId` to your values and upgrade. The chart removes its Secret, and the pod restarts and joins with the identity. The hostname stays `{tenantId}-{name}-outpost`, so Subimage modules that use the outpost keep working.
 
+### Upgrading to 1.10.1
+
+- The default image is 1.3.0. When `outpost.caBundle` is unset, the outpost trusts the public CAs plus the Kubernetes service account CA. Before, it trusted the service account CA alone inside a pod, so a `proxyTarget` with a certificate from a public CA failed verification.
+- A certificate the outpost can't verify now returns a 502 that names the certificate, instead of a 504 that reads as a timeout.
+- Releases that set `outpost.caBundle` or `verifyTls: false` behave as before.
+
 ### Upgrading to 1.10.0
 
 - When `proxy.enabled` is `true`, the NetworkPolicy allows TCP egress to each proxy URL's port. Before, a proxy on a port other than 443 or 6443 was blocked, and the outpost could not connect. Set `proxy.cidrs` to allow the port to the proxy only.
