@@ -63,7 +63,7 @@ outpost:
   authKey:
     value: "tskey-client-xxxxx-xxxxxxxxxxxxxx"
   proxyTarget: "https://kubernetes.default.svc"
-  verifyTls: false
+  verifyTls: true
   # name: "subimage"  # Optional - only needed for multiple outposts
 EOF
 
@@ -130,7 +130,7 @@ outpost:
   # authKey:                         # Or, instead of workloadIdentity:
   #   value: "tskey-client-xxxxx"    # Tailscale OAuth client secret (provided by SubImage)
   proxyTarget: "https://kubernetes.default.svc"  # Target URL to proxy
-  verifyTls: false                    # Set to false for self-signed certificates
+  verifyTls: true                     # Verify the target's TLS certificate. For a private CA, set caBundle
   
   # OPTIONAL
   name: "subimage"                   # Outpost name - only needed for multiple outposts
@@ -460,7 +460,11 @@ extraEnv:
 
 #### 8. Extra Environment Variables and Volumes
 
-`extraEnv`, `extraInitContainers`, `extraVolumes`, and `extraVolumeMounts` pass through to the outpost pod unchanged. For example, to verify a private target against your own CA:
+`extraEnv`, `extraInitContainers`, `extraVolumes`, and `extraVolumeMounts` pass through to the outpost pod unchanged.
+
+The outpost verifies the TLS certificate of `proxyTarget`. It checks the certificate against `outpost.caBundle` alone when it's set, and otherwise against the public CAs plus the Kubernetes service account CA, which verifies `https://kubernetes.default.svc`. If the target's certificate comes from a private CA or is self-signed, mount that CA and point `outpost.caBundle` at it. Set `verifyTls: false` only for a target you can't get a CA for, because the outpost then sends credentials to the target without checking who answers.
+
+For example, to verify a private target against your own CA:
 
 ```yaml
 outpost:
@@ -712,6 +716,12 @@ helm upgrade my-outpost ./subimage-outpost -f my-values.yaml
 ```
 
 To move an existing release from the registration key to a workload identity, add `outpost.workloadIdentity.clientId` to your values and upgrade. The chart removes its Secret, and the pod restarts and joins with the identity. The hostname stays `{tenantId}-{name}-outpost`, so Subimage modules that use the outpost keep working.
+
+### Upgrading to 1.10.1
+
+- The default image is 1.3.0. When `outpost.caBundle` is unset, the outpost trusts the public CAs plus the Kubernetes service account CA. Before, it trusted the service account CA alone inside a pod, so a `proxyTarget` with a certificate from a public CA failed verification.
+- A certificate the outpost can't verify now returns a 502 that names the certificate, instead of a 504 that reads as a timeout.
+- Releases that set `outpost.caBundle` keep the same trust store, and releases that set `verifyTls: false` still skip the check.
 
 ### Upgrading to 1.10.0
 
