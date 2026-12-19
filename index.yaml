@@ -2,6 +2,28 @@ apiVersion: v1
 entries:
   subimage-outpost:
   - apiVersion: v2
+    appVersion: 1.3.0
+    created: "2026-12-19T05:38:35.569958635Z"
+    description: Deploy SubImage Outpost with Tailscale in restrictive Kubernetes
+      environments
+    digest: 4a0a3484ea986b7d90c2ba760554c3a238ab84fa81d27b1131a9eff9ddc118e6
+    home: https://subimage.io
+    keywords:
+    - tailscale
+    - proxy
+    - outpost
+    - security
+    maintainers:
+    - name: SubImage
+      url: https://subimage.io
+    name: subimage-outpost
+    sources:
+    - https://github.com/subimagesec/helm-charts
+    type: application
+    urls:
+    - https://github.com/subimagesec/helm-charts/releases/download/subimage-outpost-1.10.1/subimage-outpost-1.10.1.tgz
+    version: 1.10.1
+  - apiVersion: v2
     appVersion: 1.2.8
     created: "2026-12-15T18:11:57.98623933Z"
     description: Deploy SubImage Outpost with Tailscale in restrictive Kubernetes
@@ -617,4 +639,4 @@ entries:
     urls:
     - https://github.com/subimagesec/helm-charts/releases/download/subimage-outpost-1.0.0/subimage-outpost-1.0.0.tgz
     version: 1.0.0
-generated: "2026-12-15T18:11:57.986480212Z"
+generated: "2026-12-19T05:38:35.570173238Z"
